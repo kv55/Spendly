@@ -59,6 +59,14 @@
     color: var(--ink-muted);
 }
 
+.profile-add {
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+/* The page grid's gap already spaces the message. */
+.profile-added { margin-bottom: 0; }
+
 /* Date filter */
 
 .profile-filter {
@@ -222,6 +230,7 @@
     .profile-page { padding: 1.5rem 1rem; }
     .profile-account { flex-direction: column; align-items: flex-start; }
     .profile-identity { max-width: 100%; }
+    .profile-add { margin-left: 0; align-self: stretch; text-align: center; }
     .profile-name { font-size: 1.5rem; }
     .profile-stats { grid-template-columns: minmax(0, 1fr); }
     .profile-filter { flex-direction: column; align-items: stretch; }
