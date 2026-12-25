@@ -1,6 +1,6 @@
 import os
 import sqlite3
-from datetime import date
+from datetime import date, datetime
 
 from flask import Flask, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
@@ -8,8 +8,10 @@ from werkzeug.security import check_password_hash
 from database.db import (
     CATEGORIES,
     create_user,
-    get_db,
+    get_category_totals,
+    get_recent_expenses,
     get_user_by_email,
+    get_user_by_id,
     init_db,
     seed_db,
 )
@@ -98,59 +100,86 @@ def logout():
     return redirect(url_for("landing"))
 
 
-@app.route("/profile")
-def profile():
-    if not session.get("user_id"):
-        return redirect(url_for("login"))
+# --- Transaction history ---
 
-    # Sample data for the page design; a later step reads this from the database.
-    user = {
-        "name": session["user_name"],
-        "email": "demo@spendly.com",
-        "member_since": "1 November 2026",
-    }
-    # (date, description, category, amount), newest first
-    samples = (
-        ("2026-11-26", "Groceries", "Food", 52.30),
-        ("2026-11-22", "Miscellaneous", "Other", 10.00),
-        ("2026-11-18", "T-shirt", "Shopping", 64.40),
-        ("2026-11-14", "Movie ticket", "Entertainment", 18.99),
-        ("2026-11-10", "Pharmacy", "Health", 30.00),
-        ("2026-11-07", "Electricity bill", "Bills", 120.75),
-        ("2026-11-04", "Fuel", "Transport", 45.00),
-        ("2026-11-01", "Lunch", "Food", 12.50),
-    )
-    transactions = [
+def _transaction_history(user_id):
+    return [
         {
-            "date": date.fromisoformat(day).strftime("%d %b %Y"),
-            "description": description,
-            "category": category,
-            "amount": amount,
+            "date": date.fromisoformat(expense["date"]).strftime("%d %b %Y"),
+            "description": expense["description"] or "—",
+            "category": expense["category"],
+            "amount": expense["amount"],
         }
-        for day, description, category, amount in samples
+        for expense in get_recent_expenses(user_id)
     ]
 
+
+# --- End transaction history ---
+
+
+# --- Summary ---
+
+def _summary(user_id):
+    rows = get_category_totals(user_id)
+    totals = {row["category"]: row["total"] for row in rows}
+    # max() keeps the first of equal values, so ties follow CATEGORIES order.
+    used = [name for name in CATEGORIES if name in totals]
+    return {
+        "total": sum(totals.values()),
+        "count": sum(row["count"] for row in rows),
+        "top_category": max(used, key=totals.get) if used else "—",
+    }
+
+
+# --- End summary ---
+
+
+# --- Category breakdown ---
+
+def _category_breakdown(user_id):
     totals = dict.fromkeys(CATEGORIES, 0)
-    for transaction in transactions:
-        totals[transaction["category"]] += transaction["amount"]
+    for row in get_category_totals(user_id):
+        if row["category"] in totals:
+            totals[row["category"]] = row["total"]
+    # The sort is stable, so ties stay in CATEGORIES order.
     ranked = sorted(totals.items(), key=lambda item: item[1], reverse=True)
     largest = ranked[0][1]
-    categories = [
-        {"name": name, "total": total, "width": round(total / largest * 100)}
+    return [
+        {
+            "name": name,
+            "total": total,
+            "width": round(total / largest * 100) if largest else 0,
+        }
         for name, total in ranked
     ]
 
-    stats = {
-        "total": sum(totals.values()),
-        "count": len(transactions),
-        "top_category": ranked[0][0],
+
+# --- End category breakdown ---
+
+
+@app.route("/profile")
+def profile():
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+
+    account = get_user_by_id(user_id)
+    if account is None:
+        session.clear()
+        return redirect(url_for("login"))
+
+    joined = datetime.fromisoformat(account["created_at"])
+    user = {
+        "name": account["name"],
+        "email": account["email"],
+        "member_since": f"{joined.day} {joined:%B %Y}",
     }
     return render_template(
         "profile.html",
         user=user,
-        stats=stats,
-        transactions=transactions,
-        categories=categories,
+        stats=_summary(user_id),
+        transactions=_transaction_history(user_id),
+        categories=_category_breakdown(user_id),
     )
 
 

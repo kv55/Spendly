@@ -36,28 +36,32 @@
     <div class="profile-columns">
         <section class="profile-card">
             <h2 class="profile-heading">Recent transactions</h2>
-            <div class="profile-table-wrap">
-                <table class="profile-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">Date</th>
-                            <th scope="col">Description</th>
-                            <th scope="col">Category</th>
-                            <th scope="col" class="profile-amount">Amount</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for transaction in transactions %}
-                        <tr>
-                            <td class="profile-date">{{ transaction.date }}</td>
-                            <td>{{ transaction.description }}</td>
-                            <td><span class="profile-badge">{{ transaction.category }}</span></td>
-                            <td class="profile-amount">₹{{ "%.2f"|format(transaction.amount) }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+            {% if transactions %}
+                <div class="profile-table-wrap">
+                    <table class="profile-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Date</th>
+                                <th scope="col">Description</th>
+                                <th scope="col">Category</th>
+                                <th scope="col" class="profile-amount">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for transaction in transactions %}
+                            <tr>
+                                <td class="profile-date">{{ transaction.date }}</td>
+                                <td>{{ transaction.description }}</td>
+                                <td><span class="profile-badge">{{ transaction.category }}</span></td>
+                                <td class="profile-amount">₹{{ "%.2f"|format(transaction.amount) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+            <p class="profile-empty">No expenses yet.</p>
+            {% endif %}
         </section>
 
         <section class="profile-card">
