@@ -100,9 +100,39 @@ def logout():
     return redirect(url_for("landing"))
 
 
+# --- Date filter ---
+
+def _parse_date(value):
+    """Return value as YYYY-MM-DD, or None if it is empty or unreadable."""
+    try:
+        return date.fromisoformat(value).isoformat()
+    except ValueError:
+        return None
+
+
+def _date_range(args):
+    """Read the optional "from" and "to" dates.
+
+    Returns (start_date, end_date, error). A date that is empty or unreadable
+    is None.
+    """
+    raw_start, raw_end = args.get("from", ""), args.get("to", "")
+    start_date, end_date = _parse_date(raw_start), _parse_date(raw_end)
+
+    error = None
+    if (raw_start and not start_date) or (raw_end and not end_date):
+        error = "Enter dates as YYYY-MM-DD."
+    elif start_date and end_date and start_date > end_date:
+        error = '"From" date must not be after "To" date.'
+    return start_date, end_date, error
+
+
+# --- End date filter ---
+
+
 # --- Transaction history ---
 
-def _transaction_history(user_id):
+def _transaction_history(user_id, start_date=None, end_date=None):
     return [
         {
             "date": date.fromisoformat(expense["date"]).strftime("%d %b %Y"),
@@ -110,7 +140,9 @@ def _transaction_history(user_id):
             "category": expense["category"],
             "amount": expense["amount"],
         }
-        for expense in get_recent_expenses(user_id)
+        for expense in get_recent_expenses(
+            user_id, start_date=start_date, end_date=end_date
+        )
     ]
 
 
@@ -119,8 +151,7 @@ def _transaction_history(user_id):
 
 # --- Summary ---
 
-def _summary(user_id):
-    rows = get_category_totals(user_id)
+def _summary(rows):
     totals = {row["category"]: row["total"] for row in rows}
     # max() keeps the first of equal values, so ties follow CATEGORIES order.
     used = [name for name in CATEGORIES if name in totals]
@@ -136,9 +167,9 @@ def _summary(user_id):
 
 # --- Category breakdown ---
 
-def _category_breakdown(user_id):
+def _category_breakdown(rows):
     totals = dict.fromkeys(CATEGORIES, 0)
-    for row in get_category_totals(user_id):
+    for row in rows:
         if row["category"] in totals:
             totals[row["category"]] = row["total"]
     # The sort is stable, so ties stay in CATEGORIES order.
@@ -174,13 +205,22 @@ def profile():
         "email": account["email"],
         "member_since": f"{joined.day} {joined:%B %Y}",
     }
-    return render_template(
+    start_date, end_date, error = _date_range(request.args)
+    # An invalid range filters nothing; the inputs keep the readable dates.
+    applied = (None, None) if error else (start_date, end_date)
+    category_totals = get_category_totals(user_id, *applied)
+    page = render_template(
         "profile.html",
         user=user,
-        stats=_summary(user_id),
-        transactions=_transaction_history(user_id),
-        categories=_category_breakdown(user_id),
+        stats=_summary(category_totals),
+        transactions=_transaction_history(user_id, *applied),
+        categories=_category_breakdown(category_totals),
+        start_date=start_date,
+        end_date=end_date,
+        filtered=any(applied),
+        error=error,
     )
+    return page, 400 if error else 200
 
 
 @app.route("/terms")
