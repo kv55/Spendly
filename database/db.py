@@ -16,6 +16,12 @@ CATEGORIES = (
     "Other",
 )
 
+# Inclusive date bounds; a bound that is None is ignored.
+_DATE_FILTER = (
+    "AND (:start_date IS NULL OR date >= :start_date) "
+    "AND (:end_date IS NULL OR date <= :end_date) "
+)
+
 
 def get_db():
     """Open a connection to the database. The caller must close it."""
@@ -98,27 +104,40 @@ def get_user_by_id(user_id):
         conn.close()
 
 
-def get_recent_expenses(user_id, limit=10):
-    """Return the user's expenses, newest first."""
+def get_recent_expenses(user_id, limit=10, start_date=None, end_date=None):
+    """Return the user's expenses, newest first.
+
+    start_date and end_date are optional inclusive YYYY-MM-DD bounds.
+    """
     conn = get_db()
     try:
         return conn.execute(
             "SELECT id, amount, category, date, description FROM expenses "
-            "WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT ?",
-            (user_id, limit),
+            "WHERE user_id = :user_id " + _DATE_FILTER +
+            "ORDER BY date DESC, id DESC LIMIT :limit",
+            {
+                "user_id": user_id,
+                "start_date": start_date,
+                "end_date": end_date,
+                "limit": limit,
+            },
         ).fetchall()
     finally:
         conn.close()
 
 
-def get_category_totals(user_id):
-    """Return category, total and count for each category the user has used."""
+def get_category_totals(user_id, start_date=None, end_date=None):
+    """Return category, total and count for each category the user has used.
+
+    start_date and end_date are optional inclusive YYYY-MM-DD bounds.
+    """
     conn = get_db()
     try:
         return conn.execute(
             "SELECT category, SUM(amount) AS total, COUNT(*) AS count "
-            "FROM expenses WHERE user_id = ? GROUP BY category",
-            (user_id,),
+            "FROM expenses WHERE user_id = :user_id " + _DATE_FILTER +
+            "GROUP BY category",
+            {"user_id": user_id, "start_date": start_date, "end_date": end_date},
         ).fetchall()
     finally:
         conn.close()
