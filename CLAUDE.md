@@ -22,6 +22,8 @@ Tests: `pytest` and `pytest-flask` are in `requirements.txt`, but no test files 
 
 No linter, formatter, or build step is configured.
 
+After implementing or changing a feature, use the `spendly-test-writer` subagent (`.claude/agents/`) to write and run its tests, passing it the feature's spec file from `.claude/specs/`.
+
 ## Architecture
 
 Spendly is a Flask app (single module `app.py`) that renders server-side Jinja templates. It is early-stage: most routes are placeholders.
