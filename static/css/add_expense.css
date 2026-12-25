@@ -1,0 +1,17 @@
+/* ------------------------------------------------------------------ */
+/* Add expense page                                                    */
+/* ------------------------------------------------------------------ */
+
+/* Match the height of the text inputs. */
+select.form-input { min-height: 2.75rem; }
+
+.expense-cancel {
+    display: block;
+    text-align: center;
+    margin-top: 0.75rem;
+}
+
+@media (max-width: 600px) {
+    .auth-section { padding: 1.5rem 1rem; }
+    .auth-card { padding: 1.25rem; }
+}

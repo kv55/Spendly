@@ -9,6 +9,10 @@
 {% block content %}
 <div class="profile-page">
 
+    {% if added %}
+    <p class="auth-success profile-added" role="status">Expense added.</p>
+    {% endif %}
+
     <section class="profile-card profile-account">
         <div class="profile-avatar" aria-hidden="true">{{ user.name[0]|upper }}</div>
         <div class="profile-identity">
@@ -16,6 +20,7 @@
             <p class="profile-meta">{{ user.email }}</p>
             <p class="profile-meta">Member since {{ user.member_since }}</p>
         </div>
+        <a class="btn-primary profile-add" href="{{ url_for('add_expense') }}">Add expense</a>
     </section>
 
     <section class="profile-card" aria-label="Date filter">

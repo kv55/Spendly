@@ -1,3 +1,4 @@
+import math
 import os
 import sqlite3
 from datetime import date, datetime
@@ -7,6 +8,7 @@ from werkzeug.security import check_password_hash
 
 from database.db import (
     CATEGORIES,
+    create_expense,
     create_user,
     get_category_totals,
     get_recent_expenses,
@@ -218,6 +220,7 @@ def profile():
         start_date=start_date,
         end_date=end_date,
         filtered=any(applied),
+        added=request.args.get("added") == "1",
         error=error,
     )
     return page, 400 if error else 200
@@ -233,14 +236,86 @@ def privacy():
     return render_template("privacy.html")
 
 
+# --- Add expense ---
+
+MAX_DESCRIPTION_LENGTH = 200
+
+
+def _parse_amount(value):
+    """Return value rounded to 2 decimals, or None if it is not above zero."""
+    try:
+        amount = float(value)
+    except ValueError:
+        return None
+    if not math.isfinite(amount):
+        return None
+    amount = round(amount, 2)
+    return amount if amount > 0 else None
+
+
+def _expense_from_form(form):
+    """Validate the add-expense form.
+
+    Returns (expense, error). expense holds the arguments for create_expense()
+    and is None when there is an error.
+    """
+    amount = _parse_amount(form.get("amount", ""))
+    category = form.get("category", "")
+    expense_date = _parse_date(form.get("date", ""))
+    description = form.get("description", "").strip()
+
+    if amount is None:
+        return None, "Enter an amount greater than zero."
+    if category not in CATEGORIES:
+        return None, "Choose a category."
+    if expense_date is None:
+        return None, "Enter a date as YYYY-MM-DD."
+    if len(description) > MAX_DESCRIPTION_LENGTH:
+        return None, "Description must be 200 characters or fewer."
+
+    return {
+        "amount": amount,
+        "category": category,
+        "expense_date": expense_date,
+        "description": description or None,
+    }, None
+
+
+@app.route("/expenses/add", methods=["GET", "POST"])
+def add_expense():
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+
+    if get_user_by_id(user_id) is None:
+        session.clear()
+        return redirect(url_for("login"))
+
+    if request.method == "GET":
+        values = {"date": date.today().isoformat()}
+        error = None
+    else:
+        values = request.form
+        expense, error = _expense_from_form(values)
+        if expense:
+            create_expense(user_id, **expense)
+            return redirect(url_for("profile", added=1))
+
+    page = render_template(
+        "add_expense.html",
+        categories=CATEGORIES,
+        values=values,
+        error=error,
+    )
+    return page, 400 if error else 200
+
+
+# --- End add expense ---
+
+
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/expenses/add")
-def add_expense():
-    return "Add expense — coming in Step 7"
-
 
 @app.route("/expenses/<int:id>/edit")
 def edit_expense(id):

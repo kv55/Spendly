@@ -104,6 +104,23 @@ def get_user_by_id(user_id):
         conn.close()
 
 
+def create_expense(user_id, amount, category, expense_date, description=None):
+    """Insert an expense and return the new id.
+
+    expense_date is a YYYY-MM-DD string.
+    """
+    conn = get_db()
+    try:
+        with conn:
+            return conn.execute(
+                "INSERT INTO expenses (user_id, amount, category, date, description) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (user_id, amount, category, expense_date, description),
+            ).lastrowid
+    finally:
+        conn.close()
+
+
 def get_recent_expenses(user_id, limit=10, start_date=None, end_date=None):
     """Return the user's expenses, newest first.
 
