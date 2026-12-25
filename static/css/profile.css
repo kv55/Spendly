@@ -139,6 +139,13 @@
     border-radius: 999px;
 }
 
+.profile-empty {
+    padding: 2rem 0;
+    text-align: center;
+    font-size: 0.9rem;
+    color: var(--ink-muted);
+}
+
 .profile-breakdown {
     list-style: none;
     display: flex;
